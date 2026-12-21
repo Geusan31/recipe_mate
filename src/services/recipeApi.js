@@ -1,4 +1,62 @@
-const API_BASE_URL = 'http://localhost:3000/recipes';
+const API_BASE_URL = 'http://localhost:3000';
+
+function getAuthHeaders() {
+  try {
+    const rawUser = localStorage.getItem('recipemate.user');
+    const parsed = rawUser ? JSON.parse(rawUser) : null;
+    if (parsed?.accessToken) {
+      return { Authorization: `Bearer ${parsed.accessToken}` };
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export async function loginUser(email, password) {
+  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    throw new Error(body.message || 'Login gagal');
+  }
+  return body;
+}
+
+export async function registerUser(name, email, password) {
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    throw new Error(msg || 'Registrasi gagal');
+  }
+  return body;
+}
+
+export async function generateRecipeDraftWithAi(prompt) {
+  const response = await fetch(`${API_BASE_URL}/ai/generate-recipe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ prompt }),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    throw new Error(msg || `Gagal menghasilkan draf AI (Status: ${response.status})`);
+  }
+  return body;
+}
 
 export async function fetchRecipes(search = '', category = '') {
   const params = new URLSearchParams();
@@ -6,7 +64,7 @@ export async function fetchRecipes(search = '', category = '') {
   if (category) params.set('category', category);
 
   const query = params.toString() ? `?${params.toString()}` : '';
-  const response = await fetch(`${API_BASE_URL}${query}`);
+  const response = await fetch(`${API_BASE_URL}/recipes${query}`);
   if (!response.ok) {
     throw new Error(`Gagal memuat resep dari server (Status: ${response.status})`);
   }
@@ -14,7 +72,7 @@ export async function fetchRecipes(search = '', category = '') {
 }
 
 export async function fetchRecipeById(idOrSlug) {
-  const response = await fetch(`${API_BASE_URL}/${idOrSlug}`);
+  const response = await fetch(`${API_BASE_URL}/recipes/${idOrSlug}`);
   if (!response.ok) {
     throw new Error(`Resep dengan ID/slug ${idOrSlug} tidak ditemukan`);
   }
@@ -22,11 +80,12 @@ export async function fetchRecipeById(idOrSlug) {
 }
 
 export async function createRecipe(data) {
-  const response = await fetch(API_BASE_URL, {
+  const response = await fetch(`${API_BASE_URL}/recipes`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      ...getAuthHeaders(),
     },
     body: JSON.stringify(data),
   });
@@ -42,11 +101,12 @@ export async function createRecipe(data) {
 }
 
 export async function updateRecipe(idOrSlug, data) {
-  const response = await fetch(`${API_BASE_URL}/${idOrSlug}`, {
+  const response = await fetch(`${API_BASE_URL}/recipes/${idOrSlug}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      ...getAuthHeaders(),
     },
     body: JSON.stringify(data),
   });
@@ -62,10 +122,11 @@ export async function updateRecipe(idOrSlug, data) {
 }
 
 export async function deleteRecipe(idOrSlug) {
-  const response = await fetch(`${API_BASE_URL}/${idOrSlug}`, {
+  const response = await fetch(`${API_BASE_URL}/recipes/${idOrSlug}`, {
     method: 'DELETE',
     headers: {
       Accept: 'application/json',
+      ...getAuthHeaders(),
     },
   });
 

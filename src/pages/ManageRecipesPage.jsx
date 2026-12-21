@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/useApp";
+import { generateRecipeDraftWithAi } from "../services/recipeApi";
 import Button from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 
@@ -42,6 +43,40 @@ export default function ManageRecipesPage() {
 
   const [formError, setFormError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // AI Draft Generator state (Human-in-the-loop)
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState(null);
+  const [aiDraftNotice, setAiDraftNotice] = useState(false);
+
+  async function handleGenerateAiDraft(e) {
+    e.preventDefault();
+    if (!aiPrompt.trim()) return;
+    setAiError(null);
+    setAiDraftNotice(false);
+    setAiLoading(true);
+    try {
+      const draft = await generateRecipeDraftWithAi(aiPrompt);
+      setFormData((prev) => ({
+        ...prev,
+        title: draft.title || prev.title,
+        category: draft.category || prev.category,
+        description: draft.description || prev.description,
+        time: draft.time || prev.time,
+        servings: draft.servings || prev.servings,
+        difficulty: draft.difficulty || prev.difficulty,
+        rating: draft.rating ?? prev.rating,
+        ingredientsText: draft.ingredientsText || prev.ingredientsText,
+        stepsText: draft.stepsText || prev.stepsText,
+      }));
+      setAiDraftNotice(true);
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   // Edit modal state
   const [editingRecipe, setEditingRecipe] = useState(null);
@@ -194,8 +229,50 @@ export default function ManageRecipesPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Form Tambah Resep (POST) */}
-        <div className="lg:col-span-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        {/* Form Tambah Resep (POST) + AI Draft Generator */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* AI Recipe Assistant (Human-in-the-loop) */}
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="rounded bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white uppercase">
+                AI Assistant
+              </span>
+              <h2 className="text-base font-bold text-indigo-950">
+                Buat Draf Resep Otomatis
+              </h2>
+            </div>
+            <p className="text-xs text-indigo-800 mb-3">
+              Masukkan ide masakan atau bahan yang kamu punya. Hasil AI hanya mengisi formulir sebagai <strong>draf</strong> (human-in-the-loop) dan belum disimpan ke database.
+            </p>
+            <form onSubmit={handleGenerateAiDraft} className="space-y-2">
+              <textarea
+                rows="2"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Contoh: Buatkan resep nasi goreng kampung pedas untuk 2 porsi..."
+                className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+              {aiError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700">
+                  <strong>Error AI:</strong> {aiError}
+                </div>
+              )}
+              {aiDraftNotice && (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-800">
+                  ✅ Draf dari AI telah diisi ke formulir di bawah. Silakan periksa lalu klik <strong>Simpan Resep ke Backend</strong>.
+                </div>
+              )}
+              <Button
+                type="submit"
+                disabled={aiLoading}
+                className="w-full justify-center bg-indigo-600 hover:bg-indigo-700 text-white py-2 text-sm font-semibold"
+              >
+                {aiLoading ? "Menghasilkan Draf AI..." : "✨ Generate Draf dengan AI"}
+              </Button>
+            </form>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
             <span className="rounded bg-amber-500 px-2 py-0.5 text-xs font-bold text-white uppercase">
               POST
@@ -360,6 +437,7 @@ export default function ManageRecipesPage() {
               {isSubmitting ? "Mengirim ke Backend..." : "Simpan Resep ke Backend"}
             </Button>
           </form>
+          </div>
         </div>
 
         {/* Daftar Resep (GET, PATCH, DELETE) */}
