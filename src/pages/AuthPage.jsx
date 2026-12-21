@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 import { useApp } from "../context/useApp";
+import { loginUser, registerUser } from "../services/recipeApi";
 
 const emptyForm = { name: "", email: "", password: "" };
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -36,7 +37,7 @@ function AuthForm({ mode }) {
     return next;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const nextErrors = validate();
 
@@ -46,14 +47,22 @@ function AuthForm({ mode }) {
       return;
     }
 
-    const name = isRegister ? form.name.trim() : form.email.split("@")[0];
-    login({ name, email: form.email.trim() });
-    toast(
-      isRegister
-        ? `Akun berhasil dibuat. Selamat datang, ${name}!`
-        : "Berhasil masuk. Selamat memasak!",
-    );
-    navigate("/", { replace: true });
+    try {
+      const email = form.email.trim();
+      if (isRegister) {
+        await registerUser(form.name.trim(), email, form.password);
+      }
+      const res = await loginUser(email, form.password);
+      login({ ...res.user, accessToken: res.accessToken });
+      toast(
+        isRegister
+          ? `Akun berhasil dibuat. Selamat datang, ${res.user.name}!`
+          : "Berhasil masuk. Selamat memasak!",
+      );
+      navigate("/kelola-resep", { replace: true });
+    } catch (err) {
+      toast(err.message || "Autentikasi gagal");
+    }
   }
 
   return (
