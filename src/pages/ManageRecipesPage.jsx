@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/useApp";
 import { generateRecipeDraftWithAi } from "../services/recipeApi";
 import Button from "../components/ui/Button";
@@ -17,6 +17,7 @@ const categoriesList = [
 const difficultyOptions = ["Mudah", "Sedang", "Sulit"];
 
 export default function ManageRecipesPage() {
+  const navigate = useNavigate();
   const {
     recipes,
     loadingRecipes,
@@ -98,6 +99,13 @@ export default function ManageRecipesPage() {
       }));
       setAiDraftNotice(true);
     } catch (err) {
+      if (
+        err.message?.toLowerCase().includes("token") ||
+        err.message?.toLowerCase().includes("unauthorized")
+      ) {
+        navigate("/login");
+        return;
+      }
       setAiError(err.message);
     } finally {
       setAiLoading(false);
